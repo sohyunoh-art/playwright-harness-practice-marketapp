@@ -1,0 +1,83 @@
+[
+  {
+    "id": "prod_001",
+    "name": "무선 블루투스 이어폰",
+    "price": 89000,
+    "category": "전자기기",
+    "stock": 25,
+    "imageUrl": "/images/products/prod_001.jpg",
+    "description": "노이즈 캔슬링을 지원하는 무선 블루투스 이어폰입니다."
+  },
+  {
+    "id": "prod_002",
+    "name": "스마트 워치",
+    "price": 219000,
+    "category": "전자기기",
+    "stock": 12,
+    "imageUrl": "/images/products/prod_002.jpg",
+    "description": "건강 관리와 알림을 한번에, 방수 지원 스마트 워치."
+  },
+  {
+    "id": "prod_003",
+    "name": "휴대용 보조배터리 20000mAh",
+    "price": 34900,
+    "category": "전자기기",
+    "stock": 50,
+    "imageUrl": "/images/products/prod_003.jpg",
+    "description": "고속 충전을 지원하는 대용량 보조배터리."
+  },
+  {
+    "id": "prod_004",
+    "name": "베이직 코튼 티셔츠",
+    "price": 19900,
+    "category": "의류",
+    "stock": 100,
+    "imageUrl": "/images/products/prod_004.jpg",
+    "description": "사계절 입기 좋은 부드러운 코튼 100% 티셔츠."
+  },
+  {
+    "id": "prod_005",
+    "name": "경량 패딩 점퍼",
+    "price": 129000,
+    "category": "의류",
+    "stock": 30,
+    "imageUrl": "/images/products/prod_005.jpg",
+    "description": "가볍고 따뜻한 겨울용 경량 패딩 점퍼."
+  },
+  {
+    "id": "prod_006",
+    "name": "데님 청바지",
+    "price": 59000,
+    "category": "의류",
+    "stock": 45,
+    "imageUrl": "/images/products/prod_006.jpg",
+    "description": "편안한 핏의 스트레치 데님 청바지."
+  },
+  {
+    "id": "prod_007",
+    "name": "유기농 원두 커피 1kg",
+    "price": 28000,
+    "category": "식품",
+    "stock": 60,
+    "imageUrl": "/images/products/prod_007.jpg",
+    "description": "갓 로스팅한 유기농 아라비카 원두 1kg."
+  },
+  {
+    "id": "prod_008",
+    "name": "꿀 견과류 믹스 500g",
+    "price": 15900,
+    "category": "식품",
+    "stock": 80,
+    "imageUrl": "/images/products/prod_008.jpg",
+    "description": "아몬드, 호두, 캐슈넛이 들어간 건강 간식."
+  },
+  {
+    "id": "prod_009",
+    "name": "프리미엄 녹차 티백 50개",
+    "price": 12000,
+    "category": "식품",
+    "stock": 120,
+    "imageUrl": "/images/products/prod_009.jpg",
+    "description": "제주 유기농 녹차잎으로 만든 티백 50개입."
+  }
+]

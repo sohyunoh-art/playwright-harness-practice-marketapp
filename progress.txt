@@ -1,0 +1,131 @@
+RALPH PROGRESS LOG — 쇼핑 카트 앱 + Playwright E2E 하네스
+============================================================
+작업: AGENTS.md/PROMPTS.md 기반 Next.js 14 쇼핑 카트 앱 구축 (STEP 1~7)
+
+[환경]
+- Node v20.20.2, npm 10.8.2
+- Playwright chromium 브라우저 캐시 존재 (~/.cache/ms-playwright)
+- git 미사용 프로젝트
+
+[학습/주의사항]
+- AGENTS.md: data-testid 필수, 텍스트 셀렉터 금지, vanilla-extract만 사용, any 금지
+- 미인증 가드: /cart /checkout /order/* → /login?redirect=<경로>
+- 테스트 계정: test@example.com / password123
+
+------------------------------------------------------------
+ITERATION LOG
+------------------------------------------------------------
+[ITER 1] 전체 구현 완료 (US-001 ~ US-007 전부 passes:true)
+
+구현 요약:
+- US-001 셋업: package.json(shopping-cart-harness), next.config.mjs(createVanillaExtractPlugin),
+  tsconfig(strict), playwright.config.ts(baseURL/testDir/trace on-first-retry/reporter html/webServer npm run dev)
+- US-002 스타일: styles/theme.css.ts(createGlobalTheme vars 전체), global.css.ts(리셋/box-sizing/body/a),
+  layout.tsx 에서 global.css import
+- US-003 데이터/타입: types/index.ts(Product/CartItem/User/Session/ShippingInfo/Order),
+  data/products.json(9개 3카테고리), data/users.json(2계정), lib/auth.ts(get/set/clear/isAuthenticated)
+- US-004 공통: Button(variant/size/disabled/onClick/data-testid), Header(logo/cart-button+badge, hydration-safe),
+  store/cartStore.ts(zustand + persist 'cart-storage', totalPrice selector)
+- US-005 페이지: login(Suspense로 useSearchParams 감쌈), products(검색+카테고리 필터),
+  ProductCard(+data-product-id), products/[id](useParams)
+- US-006 페이지+가드: cart(CartItem 컴포넌트, totalPrice()), checkout(uuid 주문ID, saveOrder, clearCart,
+  미입력 시 submit disabled), order/[id](getOrder), lib/useAuthGuard(미인증→/login?redirect=경로),
+  lib/orders.ts(localStorage 주문 저장/조회)
+- US-007 테스트: fixtures/testData, helpers(authHelper.loginAs, cartHelper.addProductToCart/clearCartViaUI),
+  auth/cart/checkout spec — getByTestId만 사용, 안티패턴 0
+
+검증 증거:
+- npx tsc --noEmit: exit 0 (타입에러 0)
+- npm run build: exit 0 (8개 라우트 전부 컴파일)
+- npx playwright test: 9 passed (55.7s)
+- 안티패턴 스캔(getByText/waitForTimeout/.locator): CLEAN
+
+[학습 — 하네스]
+1. 설치된 @playwright/test 1.48 은 chromium 브라우저 빌드 v1228 을 요구하는데 캐시엔 1217/1223만 있어
+   "Executable doesn't exist ... chromium_headless_shell-1228" 로 9개 전부 실패.
+   → `npx playwright install chromium` 으로 v1228 다운로드 후 해결.
+2. 첫 재실행 시 이전 크래시 run 의 dev 서버(pid)가 포트 3000 을 점유한 채 남아 있었고
+   reuseExistingServer:true 가 그 half-compiled 서버에 붙어 page.goto 가 30s 타임아웃.
+   → 포트 점유 프로세스 kill 후 클린 실행.
+3. Next dev 는 라우트를 요청 시점에 on-demand 컴파일 → 9 workers 병렬 cold-compile 시 첫 요청이 ~36s 소요.
+   기본 30s 타임아웃으로는 flaky. → playwright.config 에 timeout 90s, navigationTimeout 60s 추가하여 안정화.
+   (production server 로 바꾸지 않고 PROMPTS 의 "webServer: npm run dev" 스펙 유지)
+4. zustand persist + SSR: Header 에서 mounted 플래그로 hydration mismatch 회피.
+5. useSearchParams 는 App Router 빌드 시 Suspense 경계 필요 → login 페이지를 Suspense 로 감쌈.
+
+------------------------------------------------------------
+[ITER 2 — 복구/재검증] (2026-06-25)
+------------------------------------------------------------
+배경: 이전 세션이 터미널 종료로 최종 검증 단계에서 끊김. 코드는 거의 완성 상태였으나
+test-results 에 cart 수량변경 테스트 실패 아티팩트(16:36)가 남아 있었음.
+
+근본 원인 진단:
+- 실패 trace 의 브라우저 로그에 [TokenManager] / [REDIRECT] v1.6 / vite(:4000) /
+  Console Ninja 등 본 프로젝트와 무관한 앱 로그가 찍혀 있었음.
+- 즉 playwright.config 의 reuseExistingServer:true 가 포트 3000 을 점유 중이던
+  "사용자의 다른 로컬 앱"에 그대로 붙어 테스트가 엉뚱한 앱을 대상으로 실행됨.
+- 실제 확인: 포트 3000(pid 576), 4000(pid 703) 에 외부 앱 상주 중. 코드 결함 아님.
+
+수정 (하네스 격리):
+- playwright.config.ts: 전용 포트 TEST_PORT(기본 3100) 도입. baseURL/webServer 를 3100 으로,
+  command 를 `next dev -p 3100`, reuseExistingServer:false 로 변경 → Playwright 가 항상
+  자체 서버를 띄우고 소유. 외부 앱 재사용 불가. (npm run dev 수동 실행은 3000 그대로)
+- tests/globalSetup.ts: 워밍업 baseURL 도 TEST_PORT(3100) 사용하도록 동기화.
+- .eslintrc.json 신규: 프로젝트가 수동 스캐폴딩되어 ESLint 미설정 → `next lint` 가
+  대화형 프롬프트로 멈추던 문제. extends "next/core-web-vitals" 로 비대화형 통과.
+
+재검증 증거 (fresh, 격리 포트 3100):
+- npx tsc --noEmit: exit 0
+- next lint: No ESLint warnings or errors
+- npm run build: Compiled successfully, 8 라우트 전부 생성
+- npx playwright test: 9 passed (24.4s) — 본 쇼핑카트 앱 대상 정상 실행
+- 안티패턴 스캔(getByText/.locator/waitForTimeout/test.only): CLEAN
+- data-testid 전체 목록 ↔ 구현 대조: 누락 없음
+
+[학습]
+6. reuseExistingServer:true 는 멀티 프로젝트 로컬 환경에서 위험. 같은 포트에 다른 앱이
+   떠 있으면 조용히 그 앱에 붙어 디버깅이 어려운 오탐을 만든다. 학습/연습용 하네스는
+   전용 포트 + reuseExistingServer:false 로 서버 수명주기를 Playwright 가 소유하게 한다.
+
+리뷰/디슬롭 후속 (architect APPROVED):
+- 포트 fallback 중복(config/globalSetup) drift 위험 제거 → tests/constants.ts 단일 소스
+  (TEST_PORT/TEST_BASE_URL) 도입, 양쪽에서 import.
+- globalSetup: 불필요한 baseURL 지역 별칭 제거, import 순서 정리.
+- 포스트-디슬롭 회귀: tsc exit 0 / lint clean / build OK / playwright 9 passed (18.4s).
+- test-results 의 오염 실패 아티팩트(이전 외부앱 오탐) 정리.
+
+[최종 산출물 점검 — 전부 충족]
+- AGENTS.md data-testid 전체 목록 ↔ 구현 일치, 안티패턴 0
+- STEP 1~7 구현 완료 + STEP 8(Healer) = 하네스 격리로 근본 해결
+- 사용자 다른 앱(3000/4000) 무중단, 하네스는 3100 격리
+
+------------------------------------------------------------
+[ITER 3 — 학습 하네스 확장] (2026-06-25)
+------------------------------------------------------------
+목적: 공부용 하네스를 4방향으로 확장(사용자 요청: 누락보강+기능예제+Healer연습+가이드 전부).
+
+추가/변경:
+- US-101 search.spec.ts: 이름검색/카테고리/조합/결과없음 4테스트. product-search-empty testid 추가.
+  특정 상품은 toHaveCount + toHaveAttribute(data-product-id) 로 식별(텍스트 셀렉터 회피).
+- US-102 POM: tests/pages/{LoginPage,ProductsPage,CartPage}.ts + pom.spec.ts(spec 에 raw 셀렉터 0).
+- US-103 fixtures: tests/fixtures/appFixtures.ts(authedPage) + fixtures.spec.ts.
+  storageState 재사용은 객체 형태(in-memory)로 manual context 재생성 — 파일 타이밍 레이스 회피.
+- US-104 advanced.spec.ts: page.route fulfill(stub) + 이미지 선택 abort, @smoke 태그, test.step, expect.soft.
+- US-105 visual.spec.ts: 헤더 로고 toHaveScreenshot(maxDiffPixelRatio 0.02). baseline 생성·커밋.
+- US-106 Healer 연습: tests/healer-practice/ 3종(잘못된 testid/텍스트 셀렉터/로그인 누락).
+  메인 testDir(./tests/e2e) 밖 + main config testIgnore + 전용 playwright.healer.config.ts(retries 0).
+- US-107 LEARNING.md: 구조/실행법/예제별 학습포인트/Healer 절차/추가 연습 과제.
+- package.json 스크립트: test:smoke(--grep @smoke), test:visual:update, test:healer(--config).
+- .gitignore: tests/.auth/ (storageState 산출물) 제외.
+
+검증 증거 (포트 3100 격리):
+- tsc exit 0 / next lint clean / next build OK (8 라우트)
+- 메인 스위트: 22 passed (기존 9 + search4 + pom2 + fixtures2 + advanced4 + visual1)
+- npm run test:healer: 3 failed (의도된 연습용 실패) — 메인 스위트엔 미포함 확인
+- npm run test:smoke: @smoke 1개만 실행·통과
+
+[학습]
+7. storageState 는 localStorage 까지 저장 → localStorage 기반 세션 앱도 인증 재사용 가능.
+   단, browser.newContext() 는 config baseURL 미상속 → 전체 URL 필요.
+8. 깨진 연습 테스트는 testDir 분리 + 전용 config 로 격리해야 메인 green 을 깨지 않는다.
+9. toHaveScreenshot 은 baseline 부재 시 최초 1회 실패하므로 --update-snapshots 로 먼저 생성.
